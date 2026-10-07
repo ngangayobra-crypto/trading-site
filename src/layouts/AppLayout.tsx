@@ -47,7 +47,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <span>Session active - {dateTime(new Date().toISOString())}</span>
           </div>
           <div className="topbar-actions">
-            <span>SIMULATED DATA</span>
+            
             <NavLink to="/app/trade">New order</NavLink>
           </div>
         </header>

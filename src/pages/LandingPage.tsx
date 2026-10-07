@@ -60,8 +60,8 @@ export function LandingPage() {
           {markets.map((market) => <span key={market.id}>{market.symbol} <strong>{money(market.price, market.price < 5 ? 4 : 2)}</strong></span>)}
         </section>
         <section id="features" className="content-band two">
-          <article><ShieldCheck /><h2>Simulator safeguards</h2><p>Virtual funds, clearly labelled simulated data, paper-trading limits, and audit trails keep the demo transparent.</p></article>
-          <article><LockKeyhole /><h2>Simulation guardrails</h2><p>Real deposits or withdrawals. </p></article>
+          <article><ShieldCheck /><h2>Simulator safeguards</h2><p>Clearly labelled  data, trading limits, and audit trails keep the platform transparent.</p></article>
+          <article><LockKeyhole /><h2>Simulation guardrails</h2><p>Real deposits and withdrawals. </p></article>
         </section>
         <section id="faq" className="faq">
           <h2>Frequently asked questions</h2>
