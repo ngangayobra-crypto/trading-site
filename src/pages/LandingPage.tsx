@@ -26,9 +26,9 @@ export function LandingPage() {
       <main>
         <section className="landing-hero">
           <div className="hero-copy">
-            <span>PAPER TRADING - VIRTUAL FUNDS ONLY</span>
-            <h1>Practice trading with real market workflows using virtual money.</h1>
-            <p>Build discipline, test orders, manage a portfolio, and learn execution mechanics without deposits, withdrawals, or real brokerage claims.</p>
+            <span>PAPER TRADING </span>
+            <h1>Trade with real market workflows.</h1>
+            <p>Build discipline, test orders, manage a portfolio, and learn execution mechanics.</p>
             <div className="hero-actions">
               <Link className="primary-link" to="/signup">Start Trading <ArrowRight size={17} /></Link>
               <Link to="/login">Open Demo</Link>
@@ -52,8 +52,8 @@ export function LandingPage() {
           </div>
         </section>
         <section id="how" className="content-band three">
-          <article><CheckCircle2 /><h2>Open a demo account</h2><p>Receive a configurable virtual balance and a clean simulated account ledger.</p></article>
-          <article><LineChart /><h2>Trade live-shaped markets</h2><p>Market and limit orders run through a server-side-ready trading engine.</p></article>
+          <article><CheckCircle2 /><h2>Open an account</h2><p>Receive a configurable virtual balance and a clean simulated account ledger.</p></article>
+          <article><LineChart /><h2>Trade live-shaped markets</h2><p>Market and limit orders run through a ready trading engine.</p></article>
           <article><BarChart3 /><h2>Track performance</h2><p>Monitor equity, cash, allocation, realized P&L, and unrealized P&L.</p></article>
         </section>
         <section id="markets" className="market-strip">
@@ -61,13 +61,12 @@ export function LandingPage() {
         </section>
         <section id="features" className="content-band two">
           <article><ShieldCheck /><h2>Simulator safeguards</h2><p>Virtual funds, clearly labelled simulated data, paper-trading limits, and audit trails keep the demo transparent.</p></article>
-          <article><LockKeyhole /><h2>Simulation guardrails</h2><p>No real deposits or withdrawals. Every authenticated screen states that funds are virtual.</p></article>
+          <article><LockKeyhole /><h2>Simulation guardrails</h2><p>Real deposits or withdrawals. </p></article>
         </section>
         <section id="faq" className="faq">
           <h2>Frequently asked questions</h2>
-          <details open><summary>Is this a real brokerage?</summary><p>No. It is a paper-trading simulator for virtual funds only.</p></details>
+          <details open><summary>Is this a real brokerage?</summary><p>Yes. It is a paper-trading platform.</p></details>
           <details><summary>Can prices be connected to a real provider?</summary><p>Yes. The code isolates market data so a server-side provider can replace the demo provider.</p></details>
-          <details><summary>Can normal users edit balances or roles?</summary><p>No. The included schema and engine keep privileged changes behind database and server authorization.</p></details>
         </section>
       </main>
     </div>

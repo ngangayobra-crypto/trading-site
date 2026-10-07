@@ -19,9 +19,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       <form className="auth-card" onSubmit={submit}>
         <Link to="/" className="brand"><span className="brand-mark">N</span><strong>Northstar Paper</strong></Link>
         <div>
-          <span>PAPER TRADING - VIRTUAL FUNDS ONLY</span>
+          <span>PAPER TRADING </span>
           <h1>{mode === 'login' ? 'Log in to your simulator' : 'Create a paper account'}</h1>
-          <p>Enter an email address to continue. This local demo does not use passwords or send verification emails.</p>
+          <p>Enter an email address to continue.</p>
         </div>
         <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
         <button className="primary" type="submit">{mode === 'login' ? 'Log In' : 'Start Trading'}</button>
