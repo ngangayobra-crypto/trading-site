@@ -6,7 +6,7 @@ import { useTrading } from '../services/trading-context'
 import { money } from '../utils/format'
 
 export function WatchlistPage() {
-  const { markets, toggleWatchlist, watchlistMarketIds } = useTrading()
+  const { markets, toggleWatchlist, watchlistMarketIds, marketsLoading } = useTrading()
   const [busyMarket, setBusyMarket] = useState('')
   const [error, setError] = useState('')
 
@@ -29,7 +29,7 @@ export function WatchlistPage() {
       <Panel>
         <SectionHeader title="Watchlist" />
         {error && <p className="form-error page-error" role="alert">{error}</p>}
-        {watched.length === 0 && <EmptyState title="Your watchlist is empty" body="Use the star beside a market to add it to your saved list." />}
+        {watched.length === 0 && <EmptyState title={marketsLoading ? 'Loading watchlist' : 'Your watchlist is empty'} body={marketsLoading ? 'Fetching available markets and your saved list.' : 'Use the star beside a market to add it to your saved list.'} />}
         <div className="watch-grid">
           {markets.map((market) => {
             const isWatched = watchlistMarketIds.includes(market.id)

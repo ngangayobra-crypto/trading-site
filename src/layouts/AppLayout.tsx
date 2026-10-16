@@ -20,7 +20,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const [logoutError, setLogoutError] = useState('')
   const unread = notifications.filter((item) => !item.read).length
-  const error = dataError || marketError
+  const error = [dataError, marketError].filter(Boolean).join(' ')
 
   async function handleLogout() {
     setLogoutError('')

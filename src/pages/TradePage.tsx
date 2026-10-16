@@ -6,13 +6,15 @@ import { useTrading } from '../services/trading-context'
 import { money } from '../utils/format'
 
 export function TradePage() {
-  const { markets } = useTrading()
+  const { markets, marketsLoading, marketError } = useTrading()
   const [marketId, setMarketId] = useState('')
   const availableMarkets = markets.filter((item) => item.isTradable)
   const market = availableMarkets.find((item) => item.id === marketId) ?? availableMarkets[0]
 
   if (!market) {
-    return <div className="page"><Panel><EmptyState title="No tradable markets" body="There are no markets currently enabled for paper trading." /></Panel></div>
+    const title = marketsLoading ? 'Loading markets' : 'No tradable markets'
+    const body = marketsLoading ? 'Fetching available markets from Supabase.' : marketError ?? 'There are no markets currently enabled for paper trading.'
+    return <div className="page"><Panel><EmptyState title={title} body={body} /></Panel></div>
   }
 
   return (

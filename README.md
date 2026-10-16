@@ -19,8 +19,11 @@ Apply the migrations in order:
 
 1. supabase/migrations/202607300001_initial_paper_trading.sql
 2. supabase/migrations/202608050001_auth_and_paper_trading.sql
+3. supabase/migrations/202610160001_repair_account_provisioning.sql
 
 The second migration installs the Auth provisioning trigger, the place_paper_order and cancel_paper_order RPCs, and public-readable market candles. New accounts receive their profile, virtual cash account, and primary watchlist through the database trigger. The UI uses the existing RLS-protected tables and RPCs; it does not write directly to balances, positions, orders, trades, or transactions.
+
+The third migration reinstalls the signup trigger and fills in only missing profile, account, and watchlist rows for users who signed up before provisioning was installed. Existing profiles, balances, and watchlists are preserved.
 
 Enable email/password sign-in in Supabase Auth. If email confirmation is enabled, new users must confirm their email before logging in. Admin access is granted through the protected profiles.role field in the database.
 

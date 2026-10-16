@@ -5,7 +5,7 @@ import { useTrading } from '../services/trading-context'
 import { compact, dateTime, money, number, percent } from '../utils/format'
 
 export function OverviewPage() {
-  const { account, markets, metrics, orders, positions, trades, watchlistMarketIds } = useTrading()
+  const { account, markets, metrics, orders, positions, trades, watchlistMarketIds, marketsLoading, marketError } = useTrading()
   const featured = markets[0]
   const watchlist = markets.filter((market) => watchlistMarketIds.includes(market.id))
 
@@ -22,7 +22,7 @@ export function OverviewPage() {
       <section className="workspace-grid">
         <Panel className="wide">
           <SectionHeader title="Performance" action={<div className="range-tabs"><button>1D</button><button>1W</button><button>1M</button><button>3M</button><button>6M</button><button>1Y</button><button>All</button></div>} />
-          {featured ? <MarketChart market={featured} /> : <EmptyState title="No market data" body="The performance chart will appear when market candles are available." />}
+          {featured ? <MarketChart market={featured} /> : <EmptyState title={marketsLoading ? 'Loading market data' : 'No market data'} body={marketsLoading ? 'Fetching available markets from Supabase.' : marketError ?? 'The performance chart will appear when markets are available.'} />}
         </Panel>
         <Panel>
           <SectionHeader title="Watchlist" action={<Link to="/app/watchlist">Manage</Link>} />
@@ -33,7 +33,7 @@ export function OverviewPage() {
                 <span><strong>{money(market.price, market.price < 5 ? 4 : 2)}</strong><Change value={market.change} percentValue={market.changePercent} /></span>
               </Link>
             ))}
-            {watchlist.length === 0 && <EmptyState title="Watchlist is empty" body="Add markets from the Markets or Watchlist page." />}
+            {watchlist.length === 0 && <EmptyState title={marketsLoading ? 'Loading watchlist' : 'Watchlist is empty'} body={marketsLoading ? 'Fetching your saved markets.' : 'Add markets from the Markets or Watchlist page.'} />}
           </div>
         </Panel>
         <Panel className="wide">

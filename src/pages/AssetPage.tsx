@@ -8,12 +8,12 @@ import { compact, money } from '../utils/format'
 
 export function AssetPage() {
   const { symbol } = useParams()
-  const { markets } = useTrading()
+  const { markets, marketsLoading, marketError, refreshMarkets } = useTrading()
   const [interval, setInterval] = useState('1h')
   const market = markets.find((item) => item.symbol.toLowerCase() === symbol?.toLowerCase())
 
   if (!market) {
-    return <div className="page"><Panel><EmptyState title="Market not found" body="This market is unavailable or may have been archived." /><div className="empty-actions"><Link className="primary-link" to="/app/markets">Browse markets</Link></div></Panel></div>
+    return <div className="page"><Panel><EmptyState title={marketsLoading ? 'Loading market' : 'Market not found'} body={marketsLoading ? 'Fetching this market from Supabase.' : marketError ?? 'This market is unavailable or may have been archived.'} /><div className="empty-actions">{!marketsLoading && marketError && <button className="primary" type="button" onClick={() => void refreshMarkets()}>Retry</button>}<Link className="primary-link" to="/app/markets">Browse markets</Link></div></Panel></div>
   }
 
   return (

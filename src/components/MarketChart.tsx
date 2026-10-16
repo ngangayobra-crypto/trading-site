@@ -46,7 +46,13 @@ export function MarketChart({ market, compact = false, interval = '1h' }: { mark
     return <div className={compact ? 'chart compact chart-message' : 'chart chart-message'} role="status">Loading {interval} candle data…</div>
   }
   if (candles.error) {
-    return <div className={compact ? 'chart compact chart-message error-text' : 'chart chart-message error-text'} role="alert">Candle data could not be loaded: {candles.error.message}</div>
+    const error = candles.error as Error & { code?: string }
+    const message = error.code === 'PGRST205' || error.message.includes('PGRST205')
+      ? 'The candle table is missing from the Supabase API. Apply the market-candles migration and refresh the schema cache.'
+      : error.code === '42501' || error.message.toLowerCase().includes('permission denied')
+        ? 'Supabase denied candle access. Check the public read policy and table grants for market_candles.'
+        : error.message
+    return <div className={compact ? 'chart compact chart-message error-text' : 'chart chart-message error-text'} role="alert"><span>Candle data could not be loaded: {message}</span><button className="text-button" type="button" disabled={candles.isFetching} onClick={() => void candles.refetch()}>{candles.isFetching ? 'Retrying…' : 'Retry'}</button></div>
   }
   if (!candles.data?.length) {
     return <div className={compact ? 'chart compact chart-message' : 'chart chart-message'}>No {interval} candle data is available for {market.symbol}.</div>

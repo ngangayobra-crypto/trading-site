@@ -26,6 +26,7 @@ interface AccountData {
   watchlistMarketIds: string[]
   settings: PlatformSettings
   adminSummary: AdminSummary | null
+  warnings: string[]
 }
 
 interface TradingContextValue extends TradingState {
@@ -93,19 +94,68 @@ function numberValue(value: unknown, fallback = 0) {
 }
 
 function displayError(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error)
+  const details = typeof error === 'object' && error !== null
+    ? error as { message?: unknown; code?: unknown }
+    : null
+  const message = error instanceof Error
+    ? error.message
+    : typeof details?.message === 'string'
+      ? details.message
+      : String(error)
+  const code = String(details?.code ?? '')
   if (message.includes('Failed to fetch') || message.includes('fetch failed')) {
     return 'Could not reach Supabase. Check the project URL, network access, and Supabase project status.'
   }
-  if (message.includes('PGRST205') || message.includes('does not exist') || message.includes('schema cache')) {
-    return 'A required Supabase table or RPC is missing. Apply the project migrations, then refresh.'
+  if (code === 'PGRST202' || message.includes('PGRST202')) {
+    return 'Supabase could not find this RPC or its parameter signature (PGRST202). Apply the paper-trading migration and confirm the RPC argument names.'
   }
-  return message
+  if (code === 'PGRST205' || message.includes('PGRST205') || message.includes('does not exist') || message.includes('schema cache')) {
+    return 'Supabase could not find a required table or column in its API schema. Apply the matching migration and refresh the Supabase schema cache.'
+  }
+  if (code === '42501' || message.toLowerCase().includes('permission denied') || message.toLowerCase().includes('row-level security')) {
+    return 'Supabase denied this request. Check the signed-in user’s RLS policy and table grants for this resource.'
+  }
+  return code ? message + ' (' + code + ')' : message
 }
 
 function checkResult<T>(name: string, result: { data: T | null; error: { message: string } | null }) {
   if (result.error) throw new Error(name + ': ' + displayError(result.error))
   return result.data
+}
+
+interface ReadResult<T> {
+  data: T | null
+  error: { message: string; code?: string; details?: string; hint?: string } | null
+  count?: number | null
+}
+
+function withRequestTimeout<T>(request: PromiseLike<T>, name: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(name + ' request timed out after 10 seconds.')), 10_000)
+  })
+  return Promise.race([Promise.resolve(request), timeout]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
+}
+
+async function readOptional<T>(
+  name: string,
+  request: PromiseLike<ReadResult<T>>,
+  fallback: T,
+  warnings: string[],
+): Promise<ReadResult<T>> {
+  try {
+    const result = await withRequestTimeout(request, name)
+    if (result.error) {
+      warnings.push(name + ': ' + displayError(result.error))
+      return { data: fallback, error: null, count: null }
+    }
+    return result
+  } catch (error) {
+    warnings.push(name + ': ' + displayError(error))
+    return { data: fallback, error: null, count: null }
+  }
 }
 
 function mapMarket(row: Record<string, unknown>): Market {
@@ -149,32 +199,34 @@ function mapSettings(value: Record<string, unknown> | null | undefined): Platfor
 async function loadAccountData(userId: string): Promise<AccountData> {
   if (!supabase) throw new Error('Supabase is not configured.')
 
-  const results = await Promise.all([
-    supabase.from('profiles').select('id,email,display_name,avatar_url,status,role,starting_virtual_balance,created_at').eq('id', userId).maybeSingle(),
-    supabase.from('accounts').select('user_id,cash,starting_balance').eq('user_id', userId).maybeSingle(),
-    supabase.from('positions').select('id,user_id,market_id,quantity,average_price,realized_pnl,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }),
-    supabase.from('orders').select('id,user_id,market_id,side,order_type,quantity,limit_price,status,created_at,filled_at,average_fill_price,rejection_reason').eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
-    supabase.from('trades').select('id,order_id,user_id,market_id,side,quantity,execution_price,total_value,realized_pnl,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
-    supabase.from('transactions').select('id,user_id,trade_id,type,amount,balance_after,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
-    supabase.from('notifications').select('id,title,body,read_at,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
-    supabase.from('watchlists').select('id,name').eq('user_id', userId).order('created_at', { ascending: true }).limit(1).maybeSingle(),
-    supabase.from('platform_settings').select('value').eq('key', 'trading').maybeSingle(),
+  const coreResults = await Promise.all([
+    withRequestTimeout(supabase.from('profiles').select('id,email,display_name,avatar_url,status,role,starting_virtual_balance,created_at').eq('id', userId).maybeSingle(), 'Profile'),
+    withRequestTimeout(supabase.from('accounts').select('user_id,cash,starting_balance').eq('user_id', userId).maybeSingle(), 'Paper account'),
   ])
 
-  const [profileRow, accountRow, positionRows, orderRows, tradeRows, transactionRows, notificationRows, watchlistRow, settingsRow] = [
-    checkResult('Profile', results[0]),
-    checkResult('Paper account', results[1]),
-    checkResult('Positions', results[2]) ?? [],
-    checkResult('Orders', results[3]) ?? [],
-    checkResult('Trade history', results[4]) ?? [],
-    checkResult('Transactions', results[5]) ?? [],
-    checkResult('Notifications', results[6]) ?? [],
-    checkResult('Watchlist', results[7]),
-    checkResult('Platform settings', results[8]),
-  ]
+  const profileRow = checkResult('Profile', coreResults[0])
+  const accountRow = checkResult('Paper account', coreResults[1])
 
   if (!profileRow) throw new Error('Profile: this Supabase user has no public.profiles row. Apply the auth provisioning migration and check the signup trigger.')
   if (!accountRow) throw new Error('Paper account: no account row exists for this user. Apply the auth provisioning migration.')
+
+  const warnings: string[] = []
+  const optionalResults = await Promise.all([
+    readOptional('Positions', supabase.from('positions').select('id,user_id,market_id,quantity,average_price,realized_pnl,updated_at').eq('user_id', userId).order('updated_at', { ascending: false }), [], warnings),
+    readOptional('Orders', supabase.from('orders').select('id,user_id,market_id,side,order_type,quantity,limit_price,status,created_at,filled_at,average_fill_price,rejection_reason').eq('user_id', userId).order('created_at', { ascending: false }).limit(200), [], warnings),
+    readOptional('Trade history', supabase.from('trades').select('id,order_id,user_id,market_id,side,quantity,execution_price,total_value,realized_pnl,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(500), [], warnings),
+    readOptional('Transactions', supabase.from('transactions').select('id,user_id,trade_id,type,amount,balance_after,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(500), [], warnings),
+    readOptional('Notifications', supabase.from('notifications').select('id,title,body,read_at,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(100), [], warnings),
+    readOptional('Watchlist', supabase.from('watchlists').select('id,name').eq('user_id', userId).order('created_at', { ascending: true }).limit(1).maybeSingle(), null, warnings),
+    readOptional('Platform settings', supabase.from('platform_settings').select('value').eq('key', 'trading').maybeSingle(), null, warnings),
+  ])
+  const positionRows = optionalResults[0].data ?? []
+  const orderRows = optionalResults[1].data ?? []
+  const tradeRows = optionalResults[2].data ?? []
+  const transactionRows = optionalResults[3].data ?? []
+  const notificationRows = optionalResults[4].data ?? []
+  const watchlistRow = optionalResults[5].data
+  const settingsRow = optionalResults[6].data
 
   const profile = profileRow as Record<string, unknown>
   const account = accountRow as Record<string, unknown>
@@ -191,30 +243,27 @@ async function loadAccountData(userId: string): Promise<AccountData> {
 
   const watchlistId = watchlistRow ? String((watchlistRow as Record<string, unknown>).id) : null
   const watchlistItemsResult = watchlistId
-    ? await supabase.from('watchlist_items').select('market_id').eq('watchlist_id', watchlistId).order('sort_order', { ascending: true })
+    ? await readOptional('Watchlist items', supabase.from('watchlist_items').select('market_id').eq('watchlist_id', watchlistId).order('sort_order', { ascending: true }), [], warnings)
     : { data: [], error: null }
-  const watchlistItems = checkResult('Watchlist items', watchlistItemsResult) ?? []
+  const watchlistItems = watchlistItemsResult.data ?? []
 
   let auditLogs: AuditLog[] = []
   let adminSummary: AdminSummary | null = null
   if (profileData.role === 'admin') {
     const adminResults = await Promise.all([
-      supabase.from('profiles').select('id', { count: 'exact', head: true }),
-      supabase.from('accounts').select('cash'),
-      supabase.from('trades').select('created_at,total_value', { count: 'exact' }).order('created_at', { ascending: false }).limit(1000),
-      supabase.from('positions').select('id', { count: 'exact', head: true }),
-      supabase.from('orders').select('id', { count: 'exact', head: true }),
-      supabase.from('admin_audit_logs').select('id,action,actor_id,target_table,target_id,created_at').order('created_at', { ascending: false }).limit(100),
+      readOptional('Admin users', supabase.from('profiles').select('id', { count: 'exact', head: true }), null, warnings),
+      readOptional('Admin accounts', supabase.from('accounts').select('cash'), [], warnings),
+      readOptional('Admin trades', supabase.from('trades').select('created_at,total_value', { count: 'exact' }).order('created_at', { ascending: false }).limit(1000), [], warnings),
+      readOptional('Admin positions', supabase.from('positions').select('id', { count: 'exact', head: true }), null, warnings),
+      readOptional('Admin orders', supabase.from('orders').select('id', { count: 'exact', head: true }), null, warnings),
+      readOptional('Admin audit log', supabase.from('admin_audit_logs').select('id,action,actor_id,target_table,target_id,created_at').order('created_at', { ascending: false }).limit(100), [], warnings),
     ])
     const usersResult = adminResults[0]
-    const cashRows = checkResult('Admin accounts', adminResults[1]) ?? []
-    const adminTrades = checkResult('Admin trades', adminResults[2]) ?? []
+    const cashRows = adminResults[1].data ?? []
+    const adminTrades = adminResults[2].data ?? []
     const positionsResult = adminResults[3]
     const ordersResult = adminResults[4]
-    const auditRows = checkResult('Admin audit log', adminResults[5]) ?? []
-    if (usersResult.error) throw new Error('Admin users: ' + displayError(usersResult.error))
-    if (positionsResult.error) throw new Error('Admin positions: ' + displayError(positionsResult.error))
-    if (ordersResult.error) throw new Error('Admin orders: ' + displayError(ordersResult.error))
+    const auditRows = adminResults[5].data ?? []
 
     const days = Array.from({ length: 7 }, (_, index) => {
       const day = new Date()
@@ -301,6 +350,7 @@ async function loadAccountData(userId: string): Promise<AccountData> {
     settings: mapSettings(settingsValue),
     auditLogs,
     adminSummary,
+    warnings,
   }
 }
 
@@ -309,7 +359,6 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<UserProfile | null>(null)
   const [authUser, setAuthUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
-  const [dataLoading, setDataLoading] = useState(false)
   const [marketsLoading, setMarketsLoading] = useState(true)
   const [dataError, setDataError] = useState<string | null>(null)
   const [marketError, setMarketError] = useState<string | null>(null)
@@ -329,25 +378,19 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
     }
     setMarketsLoading(true)
     try {
+      const warnings: string[] = []
       const [marketResult, settingsResult] = await Promise.all([
-        supabase.from('markets')
+        readOptional('Markets', supabase.from('markets')
           .select('id,symbol,name,category,current_price,previous_close,volume,day_low,day_high,year_low,year_high,is_tradable,is_archived,data_mode')
-          .order('symbol', { ascending: true }),
-        supabase.from('platform_settings').select('value').eq('key', 'trading').maybeSingle(),
+          .order('symbol', { ascending: true }), [], warnings),
+        readOptional('Platform settings', supabase.from('platform_settings').select('value').eq('key', 'trading').maybeSingle(), null, warnings),
       ])
-      if (marketResult.error) {
-        setMarketError('Markets: ' + displayError(marketResult.error))
-        setState((current) => ({ ...current, markets: [] }))
-      } else {
-        setMarketError(null)
-        setState((current) => ({ ...current, markets: ((marketResult.data ?? []) as Array<Record<string, unknown>>).map(mapMarket) }))
-      }
-      if (settingsResult.error) {
-        setMarketError((current) => [current, 'Platform settings: ' + displayError(settingsResult.error)].filter(Boolean).join(' '))
-      } else {
-        const value = (settingsResult.data as { value?: Record<string, unknown> } | null)?.value
-        setState((current) => ({ ...current, settings: mapSettings(value) }))
-      }
+      setState((current) => ({
+        ...current,
+        markets: ((marketResult.data ?? []) as Array<Record<string, unknown>>).map(mapMarket),
+        settings: mapSettings((settingsResult.data as { value?: Record<string, unknown> } | null)?.value),
+      }))
+      setMarketError(warnings.length ? warnings.join(' ') : null)
     } catch (error) {
       setMarketError('Markets: ' + displayError(error))
     } finally {
@@ -373,6 +416,11 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
       if (error) setDataError(displayError(error))
       setAuthUser(data.session?.user ?? null)
       setAuthLoading(false)
+    }).catch((error: unknown) => {
+      if (!active) return
+      setDataError('Authentication session: ' + displayError(error))
+      setAuthUser(null)
+      setAuthLoading(false)
     })
     void refreshMarkets()
     return () => {
@@ -384,7 +432,6 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
   const refreshData = useCallback(async () => {
     if (!authUser || !supabase) return
     const requestId = ++dataRequest.current
-    setDataLoading(true)
     setDataError(null)
     try {
       const next = await loadAccountData(authUser.id)
@@ -405,10 +452,9 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
       setWatchlistId(next.watchlistId)
       setWatchlistMarketIds(next.watchlistMarketIds)
       setAdminSummary(next.adminSummary)
+      setDataError(next.warnings.length ? next.warnings.join(' ') : null)
     } catch (error) {
       if (requestId === dataRequest.current) setDataError(displayError(error))
-    } finally {
-      if (requestId === dataRequest.current) setDataLoading(false)
     }
   }, [authUser])
 
@@ -424,7 +470,6 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
       setWatchlistMarketIds([])
       setAdminSummary(null)
       setDataError(null)
-      setDataLoading(false)
       return
     }
     void refreshData()
@@ -434,7 +479,7 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
     ...state,
     session,
     isAuthenticated: Boolean(authUser),
-    loading: authLoading || (Boolean(authUser) && (!session && !dataError || dataLoading || marketsLoading)),
+    loading: authLoading || (Boolean(authUser) && !session && !dataError),
     marketsLoading,
     dataError,
     marketError,
@@ -524,7 +569,7 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
     },
     refreshData,
     refreshMarkets,
-  }), [state, session, authUser, authLoading, dataLoading, marketsLoading, dataError, marketError, notifications, transactions, auditLogs, watchlistId, watchlistMarketIds, adminSummary, refreshData, refreshMarkets])
+  }), [state, session, authUser, authLoading, marketsLoading, dataError, marketError, notifications, transactions, auditLogs, watchlistId, watchlistMarketIds, adminSummary, refreshData, refreshMarkets])
 
   return <TradingContext.Provider value={value}>{children}</TradingContext.Provider>
 }
