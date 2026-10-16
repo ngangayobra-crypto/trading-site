@@ -506,7 +506,6 @@ export function SupabaseTradingProvider({ children }: { children: ReactNode }) {
         password,
         options: {
           data: { display_name: displayName.trim() },
-          emailRedirectTo: window.location.origin + '/app',
         },
       })
       if (error) throw new Error(displayError(error))

@@ -16,7 +16,7 @@ const nav = [
 ]
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { session, logout, notifications, markAllNotificationsRead, dataError, marketError, refreshData, refreshMarkets } = useTrading()
+  const { session, logout, notifications, dataError, marketError, refreshData, refreshMarkets } = useTrading()
   const navigate = useNavigate()
   const [logoutError, setLogoutError] = useState('')
   const unread = notifications.filter((item) => !item.read).length
@@ -47,9 +47,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
           {session?.role === 'admin' && <NavLink to="/app/admin"><Shield size={17} />Admin</NavLink>}
         </nav>
         <div className="sidebar-bottom">
-          <button type="button" onClick={() => void markAllNotificationsRead()}><Bell size={17} />Notifications <span>{unread}</span></button>
+          <NavLink to="/app/notifications"><Bell size={17} />Notifications <span>{unread}</span></NavLink>
           <NavLink to="/app/settings"><Settings size={17} />Settings</NavLink>
-          <button type="button"><UserRound size={17} />{session?.displayName}</button>
+          <NavLink to="/app/settings"><UserRound size={17} />{session?.displayName || 'Account'}</NavLink>
           <button type="button" onClick={() => void handleLogout()}><LogOut size={17} />Logout</button>
         </div>
       </aside>

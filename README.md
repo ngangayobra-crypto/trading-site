@@ -25,7 +25,7 @@ The second migration installs the Auth provisioning trigger, the place_paper_ord
 
 The third migration reinstalls the signup trigger and fills in only missing profile, account, and watchlist rows for users who signed up before provisioning was installed. Existing profiles, balances, and watchlists are preserved.
 
-Enable email/password sign-in in Supabase Auth. If email confirmation is enabled, new users must confirm their email before logging in. Admin access is granted through the protected profiles.role field in the database.
+Enable email/password sign-in in Supabase Auth. To let users sign in immediately without a confirmation email, open the Email provider's settings in Supabase Auth and turn off **Confirm Email**. Supabase controls this project-level setting; the app does not send a custom confirmation redirect. With confirmation enabled, Supabase returns no session until the user confirms their address. Admin access is granted through the protected profiles.role field in the database.
 
 ## Deploying to Vercel
 

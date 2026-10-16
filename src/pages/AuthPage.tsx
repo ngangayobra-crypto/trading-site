@@ -25,7 +25,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         }
         const hasSession = await signup(email, password, displayName)
         if (hasSession) navigate('/app')
-        else setNotice('Check your email for a confirmation link. After confirming, log in to open your paper account.')
+        else setNotice('Supabase did not start a session. To sign in immediately without an email link, turn off Confirm Email in your Supabase project’s Auth settings. If you already have an account, log in instead.')
       } else {
         await login(email, password)
         navigate('/app')

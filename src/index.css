@@ -116,6 +116,11 @@ td small { display: block; margin-top: 2px; }
 .status.amber { border-color: #6d5523; color: #ffe1a2; background: #241d0f; }
 
 .quote-list, .activity-list, .settings-list, .watch-grid { display: grid; }
+.notification-list { display: grid; }
+.notification-item { display: grid; gap: 8px; padding: 16px; border-bottom: 1px solid #1d232e; }
+.notification-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notification-item p { margin: 0; color: #cbd2de; line-height: 1.5; }
+.notification-item small { color: var(--muted); }
 .quote-list a, .activity-list span, .settings-list label, .watch-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 13px 16px; border-bottom: 1px solid #1d232e; }
 .quote-list small, .watch-row small { display: block; margin-top: 2px; }
 .activity-list span { color: #cbd2de; }
