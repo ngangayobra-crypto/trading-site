@@ -1,5 +1,5 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import { Metric, Panel, SectionHeader } from '../components/Primitives'
+import { EmptyState, Metric, Panel, SectionHeader } from '../components/Primitives'
 import { useTrading } from '../services/trading-context'
 import { money, number, percent } from '../utils/format'
 
@@ -29,19 +29,21 @@ export function PortfolioPage() {
           <table>
             <thead><tr><th>Asset</th><th>Quantity</th><th>Avg. Price</th><th>Current Price</th><th>Market Value</th><th>P&L</th><th>P&L %</th></tr></thead>
             <tbody>
+              {positions.length === 0 && <tr><td colSpan={7}>No open positions yet. Completed paper buys appear here.</td></tr>}
               {positions.map((position) => {
                 const market = markets.find((item) => item.id === position.marketId)
 if (!market) return null
                 const value = market.price * position.quantity
                 const pnl = (market.price - position.averagePrice) * position.quantity
-                return <tr key={position.marketId}><td>{market.symbol} <small>{market.name}</small></td><td>{number(position.quantity, 6)}</td><td>{money(position.averagePrice)}</td><td>{money(market.price)}</td><td>{money(value)}</td><td className={pnl >= 0 ? 'positive' : 'negative'}>{money(pnl)}</td><td className={pnl >= 0 ? 'positive' : 'negative'}>{percent(pnl / (position.averagePrice * position.quantity) * 100)}</td></tr>
+                const returnPercent = position.averagePrice > 0 ? pnl / (position.averagePrice * position.quantity) * 100 : 0
+                return <tr key={position.marketId}><td>{market.symbol} <small>{market.name}</small></td><td>{number(position.quantity, 6)}</td><td>{money(position.averagePrice)}</td><td>{money(market.price)}</td><td>{money(value)}</td><td className={pnl >= 0 ? 'positive' : 'negative'}>{money(pnl)}</td><td className={pnl >= 0 ? 'positive' : 'negative'}>{percent(returnPercent)}</td></tr>
               })}
             </tbody>
           </table>
         </Panel>
         <Panel>
           <SectionHeader title="Asset Allocation" />
-          <div className="pie">
+          {allocation.length === 0 ? <EmptyState title="No allocation data" body="Holdings will appear after your first filled paper buy." /> : <div className="pie">
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie data={allocation} dataKey="value" nameKey="name" innerRadius={70} outerRadius={100} paddingAngle={3}>
@@ -50,7 +52,7 @@ if (!market) return null
                 <Tooltip formatter={(value) => money(Number(value))} />
               </PieChart>
             </ResponsiveContainer>
-          </div>
+          </div>}
         </Panel>
       </section>
     </div>

@@ -1,17 +1,63 @@
+import { useQuery } from '@tanstack/react-query'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { Market } from '../types/trading'
-import { getHistory } from '../services/demo-data'
+import type { Market, PricePoint } from '../types/trading'
+import { supabase } from '../lib/supabase'
 import { money } from '../utils/format'
 
-export function MarketChart({ market, compact = false }: { market: Market; compact?: boolean }) {
-  const data = getHistory(market, compact ? 32 : 96)
+interface CandleRow {
+  open: number | string
+  high: number | string
+  low: number | string
+  close: number | string
+  volume: number | string
+  opened_at: string
+}
+
+export function MarketChart({ market, compact = false, interval = '1h' }: { market: Market; compact?: boolean; interval?: string }) {
+  const candles = useQuery({
+    queryKey: ['market-candles', market.id, interval],
+    queryFn: async (): Promise<PricePoint[]> => {
+      if (!supabase) throw new Error('Supabase is not configured.')
+      const { data, error } = await supabase
+        .from('market_candles')
+        .select('open,high,low,close,volume,opened_at')
+        .eq('market_id', market.id)
+        .eq('interval', interval)
+        .order('opened_at', { ascending: false })
+        .limit(500)
+      if (error) throw new Error(error.message)
+      return ((data ?? []) as CandleRow[]).reverse().map((row) => {
+        const date = new Date(row.opened_at)
+        return {
+          time: date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+          price: Number(row.close),
+          open: Number(row.open),
+          high: Number(row.high),
+          low: Number(row.low),
+          close: Number(row.close),
+          volume: Number(row.volume),
+        }
+      })
+    },
+    staleTime: 60_000,
+  })
+
+  if (candles.isLoading) {
+    return <div className={compact ? 'chart compact chart-message' : 'chart chart-message'} role="status">Loading {interval} candle data…</div>
+  }
+  if (candles.error) {
+    return <div className={compact ? 'chart compact chart-message error-text' : 'chart chart-message error-text'} role="alert">Candle data could not be loaded: {candles.error.message}</div>
+  }
+  if (!candles.data?.length) {
+    return <div className={compact ? 'chart compact chart-message' : 'chart chart-message'}>No {interval} candle data is available for {market.symbol}.</div>
+  }
 
   return (
     <div className={compact ? 'chart compact' : 'chart'}>
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+        <AreaChart data={candles.data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
           <defs>
-            <linearGradient id={`fill-${market.id}`} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={'fill-' + market.id + '-' + interval} x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor={market.change >= 0 ? '#3ddc97' : '#ff6961'} stopOpacity={0.24} />
               <stop offset="95%" stopColor={market.change >= 0 ? '#3ddc97' : '#ff6961'} stopOpacity={0} />
             </linearGradient>
@@ -21,10 +67,10 @@ export function MarketChart({ market, compact = false }: { market: Market; compa
           <YAxis tick={{ fill: '#7d8594', fontSize: 11 }} tickFormatter={(value) => money(Number(value), 0)} tickLine={false} axisLine={false} domain={['dataMin', 'dataMax']} width={64} />
           <Tooltip
             contentStyle={{ background: '#12151c', border: '1px solid #303642', borderRadius: 6, color: '#edf1f7' }}
-            formatter={(value) => [money(Number(value)), 'Price']}
-            labelFormatter={(value) => `Point ${value}`}
+            formatter={(value) => [money(Number(value)), 'Close']}
+            labelFormatter={(value) => String(value)}
           />
-          <Area type="monotone" dataKey="price" stroke={market.change >= 0 ? '#3ddc97' : '#ff6961'} strokeWidth={2} fill={`url(#fill-${market.id})`} />
+          <Area type="monotone" dataKey="close" stroke={market.change >= 0 ? '#3ddc97' : '#ff6961'} strokeWidth={2} fill={'url(#fill-' + market.id + '-' + interval + ')'} />
         </AreaChart>
       </ResponsiveContainer>
     </div>

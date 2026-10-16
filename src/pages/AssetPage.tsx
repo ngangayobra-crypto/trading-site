@@ -1,14 +1,20 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { MarketChart } from '../components/MarketChart'
 import { OrderTicket } from '../components/OrderTicket'
-import { Change, Panel, SectionHeader, StatusPill } from '../components/Primitives'
+import { Change, EmptyState, Panel, SectionHeader, StatusPill } from '../components/Primitives'
 import { useTrading } from '../services/trading-context'
 import { compact, money } from '../utils/format'
 
 export function AssetPage() {
   const { symbol } = useParams()
   const { markets } = useTrading()
-  const market = markets.find((item) => item.symbol === symbol) ?? markets[0]
+  const [interval, setInterval] = useState('1h')
+  const market = markets.find((item) => item.symbol.toLowerCase() === symbol?.toLowerCase())
+
+  if (!market) {
+    return <div className="page"><Panel><EmptyState title="Market not found" body="This market is unavailable or may have been archived." /><div className="empty-actions"><Link className="primary-link" to="/app/markets">Browse markets</Link></div></Panel></div>
+  }
 
   return (
     <div className="page">
@@ -18,12 +24,12 @@ export function AssetPage() {
       </div>
       <section className="workspace-grid">
         <Panel className="wide">
-          <SectionHeader title="Price Chart" action={<div className="range-tabs"><button>1m</button><button>5m</button><button>15m</button><button>1H</button><button>4H</button><button>1D</button><button>1W</button><button>1M</button></div>} />
-          <MarketChart market={market} />
+          <SectionHeader title="Price Chart" action={<div className="range-tabs">{['1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M'].map((item) => <button className={interval === item ? 'active' : ''} key={item} type="button" onClick={() => setInterval(item)}>{item}</button>)}</div>} />
+          <MarketChart market={market} interval={interval} />
         </Panel>
         <Panel>
           <SectionHeader title="Order Ticket" />
-          <OrderTicket market={market} />
+          {market.isTradable ? <OrderTicket market={market} /> : <EmptyState title="View only" body="This market is not enabled for paper trading." />}
         </Panel>
         <Panel>
           <SectionHeader title="Market Information" action={<StatusPill>{market.dataMode}</StatusPill>} />

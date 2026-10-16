@@ -84,6 +84,16 @@ export interface Trade {
   createdAt: string
 }
 
+export interface Transaction {
+  id: string
+  userId: string
+  tradeId?: string
+  type: string
+  amount: number
+  balanceAfter: number
+  createdAt: string
+}
+
 export interface Notification {
   id: string
   title: string

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Market, OrderSide, OrderType } from '../types/trading'
 import { useTrading } from '../services/trading-context'
 import { money } from '../utils/format'
@@ -10,6 +10,10 @@ export function OrderTicket({ market, defaultSide = 'buy' }: { market: Market; d
   const [quantity, setQuantity] = useState('1')
   const [limitPrice, setLimitPrice] = useState(String(market.price))
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => setLimitPrice(String(market.price)), [market.id, market.price])
 
   const estimated = useMemo(() => {
     const qty = Number(quantity)
@@ -17,15 +21,24 @@ export function OrderTicket({ market, defaultSide = 'buy' }: { market: Market; d
     return Number.isFinite(qty * price) ? qty * price : 0
   }, [limitPrice, market.price, orderType, quantity])
 
-  function submit() {
-    const response = submitVirtualOrder({
-      marketId: market.id,
-      side,
-      orderType,
-      quantity: Number(quantity),
-      limitPrice: orderType === 'limit' ? Number(limitPrice) : undefined,
-    })
-    setMessage(response)
+  async function submit() {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const response = await submitVirtualOrder({
+        marketId: market.id,
+        side,
+        orderType,
+        quantity: Number(quantity),
+        limitPrice: orderType === 'limit' ? Number(limitPrice) : undefined,
+      })
+      setMessage(response)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Paper order failed. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -43,12 +56,12 @@ export function OrderTicket({ market, defaultSide = 'buy' }: { market: Market; d
       </label>
       <label>
         Quantity
-        <input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+        <input inputMode="decimal" type="number" min="0" step="any" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
       </label>
       {orderType === 'limit' && (
         <label>
           Limit price
-          <input inputMode="decimal" value={limitPrice} onChange={(event) => setLimitPrice(event.target.value)} />
+          <input inputMode="decimal" type="number" min="0" step="any" value={limitPrice} onChange={(event) => setLimitPrice(event.target.value)} />
         </label>
       )}
       <dl>
@@ -56,8 +69,9 @@ export function OrderTicket({ market, defaultSide = 'buy' }: { market: Market; d
         <div><dt>Estimated value</dt><dd>{money(estimated)}</dd></div>
         <div><dt>Trading fee</dt><dd>{(settings.tradingFeeRate * 100).toFixed(3)}%</dd></div>
       </dl>
-      <button className={`primary ${side}`} type="button" onClick={submit}>{side === 'buy' ? 'Buy' : 'Sell'} {market.symbol}</button>
-      {message && <p className="form-note">{message}</p>}
+      <button className={'primary ' + side} type="button" onClick={() => void submit()} disabled={busy}>{busy ? 'Submitting…' : side === 'buy' ? 'Buy' : 'Sell'} {market.symbol}</button>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="form-note" role="status">{message}</p>}
     </div>
   )
 }

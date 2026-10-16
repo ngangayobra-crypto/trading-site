@@ -4,16 +4,8 @@ import { Metric, Panel, SectionHeader, StatusPill } from '../components/Primitiv
 import { useTrading } from '../services/trading-context'
 import { compact, dateTime, money } from '../utils/format'
 
-const activity = [
-  { day: 'Mon', users: 24, volume: 420 },
-  { day: 'Tue', users: 31, volume: 510 },
-  { day: 'Wed', users: 38, volume: 735 },
-  { day: 'Thu', users: 45, volume: 690 },
-  { day: 'Fri', users: 52, volume: 840 },
-]
-
 export function AdminPage() {
-  const { auditLogs, markets, orders, positions, session, settings, trades } = useTrading()
+  const { adminSummary, auditLogs, markets, session, settings } = useTrading()
 
   if (session?.role !== 'admin') {
     return <Navigate to="/app" replace />
@@ -22,27 +14,27 @@ export function AdminPage() {
   return (
     <div className="page">
       <section className="metric-grid">
-        <Metric label="Total users" value="2 demo" />
-        <Metric label="Total virtual money" value={money(settings.defaultStartingBalance * 2)} />
-        <Metric label="Total trades" value={String(trades.length)} />
-        <Metric label="Open positions" value={String(positions.length)} />
-        <Metric label="Orders" value={String(orders.length)} />
+        <Metric label="Total users" value={String(adminSummary?.users ?? 0)} />
+        <Metric label="Cash across accounts" value={money(adminSummary?.virtualCash ?? 0)} />
+        <Metric label="Total trades" value={String(adminSummary?.trades ?? 0)} />
+        <Metric label="Open positions" value={String(adminSummary?.positions ?? 0)} />
+        <Metric label="Orders" value={String(adminSummary?.orders ?? 0)} />
         <Metric label="System status" value={settings.maintenanceMode ? 'Maintenance' : 'Operational'} />
       </section>
       <section className="workspace-grid">
         <Panel className="wide">
-          <SectionHeader title="Platform Activity" />
-          <div className="chart compact tall">
+          <SectionHeader title="Recent Paper Trading Activity" />
+          {!adminSummary?.trades ? <p className="empty-inline">No paper trade activity is available for this period.</p> : <div className="chart compact tall">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={activity}>
+              <BarChart data={adminSummary?.activity ?? []}>
                 <XAxis dataKey="day" stroke="#7d8594" />
                 <YAxis stroke="#7d8594" />
                 <Tooltip contentStyle={{ background: '#12151c', border: '1px solid #303642' }} />
-                <Bar dataKey="users" fill="#6ba4ff" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="trades" fill="#6ba4ff" radius={[3, 3, 0, 0]} />
                 <Bar dataKey="volume" fill="#3ddc97" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </div>}
         </Panel>
         <Panel>
           <SectionHeader title="Economy Controls" />
@@ -61,10 +53,10 @@ export function AdminPage() {
         </Panel>
         <Panel className="wide">
           <SectionHeader title="Audit Log" />
-          <table>
+          {auditLogs.length === 0 ? <p className="empty-inline">No audit entries are available.</p> : <table>
             <thead><tr><th>Timestamp</th><th>Action</th><th>Actor</th><th>Target</th></tr></thead>
             <tbody>{auditLogs.map((log) => <tr key={log.id}><td>{dateTime(log.createdAt)}</td><td>{log.action}</td><td>{log.actor}</td><td>{log.target}</td></tr>)}</tbody>
-          </table>
+          </table>}
         </Panel>
       </section>
     </div>

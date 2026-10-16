@@ -13,15 +13,36 @@ import { PortfolioPage } from './pages/PortfolioPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TradePage } from './pages/TradePage'
 import { WatchlistPage } from './pages/WatchlistPage'
-import { DemoTradingProvider, useTrading } from './services/trading-context'
+import { SupabaseTradingProvider, useTrading } from './services/trading-context'
 
 const queryClient = new QueryClient()
 
 function ProtectedApp() {
-  const { session } = useTrading()
+  const { session, isAuthenticated, loading, dataError, refreshData, logout } = useTrading()
+
+  if (loading) {
+    return <main className="auth-page"><div className="auth-card"><strong>Loading your paper account...</strong></div></main>
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
 
   if (!session) {
-    return <Navigate to="/login" replace />
+    return (
+      <main className="auth-page">
+        <div className="auth-card">
+          <h1>Account data unavailable</h1>
+          <p>{dataError ?? 'Your Supabase profile could not be loaded.'}</p>
+          <button className="primary" type="button" onClick={() => void refreshData()}>Retry</button>
+          <button className="text-button" type="button" onClick={() => void logout()}>Log out</button>
+        </div>
+      </main>
+    )
+  }
+
+  if (session.status !== 'active') {
+    return <main className="auth-page"><div className="auth-card"><h1>Account unavailable</h1><p>This account is currently suspended. Contact an administrator for help.</p><button className="primary" type="button" onClick={() => void logout()}>Log out</button></div></main>
   }
 
   return (
@@ -37,6 +58,7 @@ function ProtectedApp() {
         <Route path="/app/watchlist" element={<WatchlistPage />} />
         <Route path="/app/settings" element={<SettingsPage />} />
         <Route path="/app/admin" element={<AdminPage />} />
+        <Route path="*" element={<Navigate to="/app" replace />} />
       </Routes>
     </AppLayout>
   )
@@ -45,7 +67,7 @@ function ProtectedApp() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <DemoTradingProvider>
+      <SupabaseTradingProvider>
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<LandingPage />} />
@@ -55,7 +77,7 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
-      </DemoTradingProvider>
+      </SupabaseTradingProvider>
     </QueryClientProvider>
   )
 }

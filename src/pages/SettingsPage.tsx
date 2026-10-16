@@ -3,7 +3,7 @@ import { useTrading } from '../services/trading-context'
 import { money } from '../utils/format'
 
 export function SettingsPage() {
-  const { session, settings, toggleRole } = useTrading()
+  const { account, session, settings } = useTrading()
 
   return (
     <div className="page">
@@ -16,14 +16,13 @@ export function SettingsPage() {
             <div><dt>Role</dt><dd><StatusPill tone={session?.role === 'admin' ? 'amber' : 'neutral'}>{session?.role}</StatusPill></dd></div>
             <div><dt>Status</dt><dd>{session?.status}</dd></div>
           </dl>
-          <button className="secondary" onClick={toggleRole}>Toggle demo admin role</button>
         </Panel>
         <Panel>
-          <SectionHeader title="Demo Access" />
+          <SectionHeader title="Account Security" />
           <div className="settings-list">
-            <label><span>Access method</span><StatusPill tone="neutral">Email only</StatusPill></label>
-            <label><span>Password</span><StatusPill tone="neutral">Not used</StatusPill></label>
-            <label><span>Account storage</span><StatusPill tone="amber">This browser session</StatusPill></label>
+            <label><span>Sign-in</span><StatusPill tone="neutral">Supabase email and password</StatusPill></label>
+            <label><span>Account data</span><StatusPill tone="green">Saved to Supabase</StatusPill></label>
+            <label><span>Starting paper balance</span><StatusPill tone="neutral">{money(account.startingBalance)}</StatusPill></label>
           </div>
         </Panel>
         <Panel>
@@ -33,6 +32,8 @@ export function SettingsPage() {
             <div><dt>Minimum order</dt><dd>{money(settings.minimumOrderValue)}</dd></div>
             <div><dt>Maximum order</dt><dd>{money(settings.maximumOrderValue)}</dd></div>
             <div><dt>Fee</dt><dd>{(settings.tradingFeeRate * 100).toFixed(3)}%</dd></div>
+            <div><dt>Registration</dt><dd>{settings.registrationEnabled ? 'Open' : 'Closed'}</dd></div>
+            <div><dt>System</dt><dd>{settings.maintenanceMode ? 'Maintenance' : 'Operational'}</dd></div>
           </dl>
         </Panel>
       </section>

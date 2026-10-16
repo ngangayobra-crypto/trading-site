@@ -60,6 +60,7 @@ button { cursor: pointer; }
 .auth-card { width: min(420px, 100%); display: grid; gap: 18px; border: 1px solid var(--line); background: #10131a; padding: 28px; border-radius: 8px; }
 .auth-card h1 { margin: 10px 0 6px; font-size: 30px; line-height: 1.1; }
 .auth-card p { color: var(--muted); line-height: 1.5; }
+.auth-card small { color: var(--muted); line-height: 1.5; }
 
 .terminal-shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
 .sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 18px; border-right: 1px solid var(--line); background: #0d1016; }
@@ -73,6 +74,8 @@ button { cursor: pointer; }
 .topbar span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .topbar-actions { display: flex; align-items: center; gap: 14px; }
 .topbar-actions a { border: 1px solid #344052; padding: 8px 10px; border-radius: 6px; background: #151a23; }
+.data-banner { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 24px; color: #ffc5c1; background: #2b1618; border-bottom: 1px solid #733a3a; font-size: 13px; }
+.data-banner button { flex: 0 0 auto; border: 1px solid #733a3a; border-radius: 5px; background: #371719; color: #ffe0dd; padding: 6px 10px; }
 
 .page { padding: 24px; display: grid; gap: 20px; }
 .metric-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
@@ -86,6 +89,8 @@ button { cursor: pointer; }
 .section-header { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .section-header h2 { font-size: 15px; margin: 0; letter-spacing: .02em; }
 .section-header a { color: var(--blue); font-size: 13px; }
+.history-actions { display: flex; align-items: center; gap: 8px; }
+.history-actions select { width: auto; min-height: 28px; padding: 4px 9px; font-size: 12px; }
 .range-tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .range-tabs.left { justify-content: flex-start; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .range-tabs button { border: 1px solid #303642; background: #121720; color: #aab3c2; border-radius: 5px; min-height: 28px; padding: 4px 9px; font-size: 12px; }
@@ -93,6 +98,8 @@ button { cursor: pointer; }
 .chart { height: 390px; padding: 10px; }
 .chart.compact { height: 240px; }
 .chart.tall { height: 320px; }
+.chart-message { display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
+.error-text, .form-error { color: #ffc5c1 !important; }
 
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { color: #8a93a3; text-align: left; font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--line); }
@@ -138,6 +145,15 @@ dd { margin: 0; color: #e3e8f1; text-align: right; }
 .secondary, .text-button { min-height: 36px; border-radius: 6px; padding: 8px 10px; }
 .text-button { border: 0; background: transparent; color: var(--blue); }
 .form-note { margin: 0; color: #b6bfce; font-size: 13px; }
+.form-error { margin: 0; font-size: 13px; }
+.page-error { padding: 12px 16px; border-bottom: 1px solid #733a3a; background: #2b1618; }
+.empty-actions { display: flex; justify-content: center; padding: 0 16px 20px; }
+.empty-inline { padding: 16px; color: var(--muted); }
+.watch-row { padding: 0; }
+.watch-market { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 13px 16px 13px 0; }
+.watch-toggle { display: grid; place-items: center; align-self: stretch; padding: 0 14px; border: 0; border-right: 1px solid #1d232e; background: transparent; color: var(--muted); }
+.watch-toggle.selected { color: var(--amber); }
+.watch-toggle:disabled, button:disabled { cursor: wait; opacity: .65; }
 .empty-state { display: grid; place-items: center; gap: 8px; min-height: 180px; color: var(--muted); text-align: center; padding: 24px; }
 .empty-state strong { color: var(--text); }
 .search-input { max-width: 320px; }

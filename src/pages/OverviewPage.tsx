@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 import { MarketChart } from '../components/MarketChart'
-import { Change, Metric, Panel, SectionHeader } from '../components/Primitives'
+import { Change, EmptyState, Metric, Panel, SectionHeader } from '../components/Primitives'
 import { useTrading } from '../services/trading-context'
 import { compact, dateTime, money, number, percent } from '../utils/format'
 
 export function OverviewPage() {
-  const { account, markets, metrics, orders, positions, trades } = useTrading()
+  const { account, markets, metrics, orders, positions, trades, watchlistMarketIds } = useTrading()
   const featured = markets[0]
+  const watchlist = markets.filter((market) => watchlistMarketIds.includes(market.id))
 
   return (
     <div className="page">
@@ -21,17 +22,18 @@ export function OverviewPage() {
       <section className="workspace-grid">
         <Panel className="wide">
           <SectionHeader title="Performance" action={<div className="range-tabs"><button>1D</button><button>1W</button><button>1M</button><button>3M</button><button>6M</button><button>1Y</button><button>All</button></div>} />
-          <MarketChart market={featured} />
+          {featured ? <MarketChart market={featured} /> : <EmptyState title="No market data" body="The performance chart will appear when market candles are available." />}
         </Panel>
         <Panel>
           <SectionHeader title="Watchlist" action={<Link to="/app/watchlist">Manage</Link>} />
           <div className="quote-list">
-            {markets.slice(0, 5).map((market) => (
+            {watchlist.slice(0, 5).map((market) => (
               <Link to={`/app/markets/${market.symbol}`} key={market.id}>
                 <span><strong>{market.symbol}</strong><small>{market.name}</small></span>
                 <span><strong>{money(market.price, market.price < 5 ? 4 : 2)}</strong><Change value={market.change} percentValue={market.changePercent} /></span>
               </Link>
             ))}
+            {watchlist.length === 0 && <EmptyState title="Watchlist is empty" body="Add markets from the Markets or Watchlist page." />}
           </div>
         </Panel>
         <Panel className="wide">
@@ -39,6 +41,7 @@ export function OverviewPage() {
           <table>
             <thead><tr><th>Symbol</th><th>Asset</th><th>Quantity</th><th>Average</th><th>Current</th><th>Market value</th><th>P&L</th></tr></thead>
             <tbody>
+              {positions.length === 0 && <tr><td colSpan={7}>No open positions yet.</td></tr>}
               {positions.map((position) => {
                const market = markets.find((item) => item.id === position.marketId)
 if (!market) return null
@@ -53,7 +56,7 @@ if (!market) return null
           <div className="activity-list">
             {orders.slice(0, 3).map((order) => <span key={order.id}>{order.side.toUpperCase()} {number(order.quantity)} {markets.find((market) => market.id === order.marketId)?.symbol} - {order.status}</span>)}
             {trades.slice(0, 2).map((trade) => <span key={trade.id}>Trade {money(trade.totalValue)} - {dateTime(trade.createdAt)}</span>)}
-            <span>Market volume sample: {compact(markets[0].volume)}</span>
+            {featured && <span>Market volume: {compact(featured.volume)}</span>}
           </div>
         </Panel>
       </section>

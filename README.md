@@ -1,48 +1,33 @@
-# Northstar Paper
+# Red Ledger
 
-A production-oriented paper-trading platform scaffold built with React, Vite, TypeScript, Supabase, PostgreSQL RLS, Recharts, TanStack Query, Tailwind CSS, and Lucide icons.
+Red Ledger is a paper-trading simulator built with React, Vite, TypeScript, Supabase, PostgreSQL RLS, Recharts, and TanStack Query. Orders use virtual funds only; the application does not accept deposits or withdrawals and does not place real-money trades.
 
-This application is a simulator. It must not accept deposits, process withdrawals, claim brokerage status, or present virtual balances as real money.
+## Local setup
 
-## Run locally
+Create a file named .env.local in the project root with the browser-safe Supabase project URL and anon or publishable key:
 
-```bash
-npm install
-npm run dev
-```
+- VITE_SUPABASE_URL=https://your-project.supabase.co
+- VITE_SUPABASE_ANON_KEY=your-anon-or-publishable-key
 
-## Validate
+Then run npm install and npm run dev.
 
-```bash
-npm run test
-npm run build
-```
+Vite does not load a file named env.local; the leading dot is required. The anon or publishable key is intended for browser use and relies on the database's RLS policies. Never put a service-role or other secret key in a VITE_ variable.
 
-## Optional Supabase backend setup
+## Supabase schema
 
-1. Create a Supabase project.
-2. Copy `.env.example` to `.env.local`.
-3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-4. Apply `supabase/migrations/202607300001_initial_paper_trading.sql`.
-5. Optionally apply `supabase/seed/demo_seed.sql`.
+Apply the migrations in order:
 
-This prepares the database for a future persistent backend; the current UI does not call Supabase or Supabase Auth. Keep `SUPABASE_SERVICE_ROLE_KEY` and `MARKET_DATA_API_KEY` server-side only. Do not prefix private variables with `VITE_`.
+1. supabase/migrations/202607300001_initial_paper_trading.sql
+2. supabase/migrations/202608050001_auth_and_paper_trading.sql
 
-## Demo access
+The second migration installs the Auth provisioning trigger, the place_paper_order and cancel_paper_order RPCs, and public-readable market candles. New accounts receive their profile, virtual cash account, and primary watchlist through the database trigger. The UI uses the existing RLS-protected tables and RPCs; it does not write directly to balances, positions, orders, trades, or transactions.
 
-The current local build uses an in-memory demo provider. It is not connected to Supabase Auth and does not create persistent user accounts.
+Enable email/password sign-in in Supabase Auth. If email confirmation is enabled, new users must confirm their email before logging in. Admin access is granted through the protected profiles.role field in the database.
 
-- Enter any email address to open a normal simulated account.
-- No password is required, stored, or changeable in this demo.
-- The account resets when the page reloads; it is not appropriate for a live deployment.
+## Deploying to Vercel
 
-## Architecture
+Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the Vercel project's environment variables and redeploy. vercel.json rewrites nested app URLs to the Vite entry page so React Router can handle direct links and refreshes.
 
-- `src/services/trading-engine.ts` contains the deterministic paper-trading calculations.
-- `src/services/trading-context.tsx` wires the demo provider into the app.
-- `src/lib/supabase.ts` is the browser-safe Supabase client entry.
-- `supabase/migrations` contains normalized PostgreSQL tables, constraints, indexes, RLS, and append-only audit logs.
+## Data
 
-## External market data
-
-The demo provider marks all seeded prices as `SIMULATED DATA`. A production provider should run server-side, use `MARKET_DATA_API_KEY`, cache responses, and update markets without exposing credentials to the browser.
+Markets and price charts read from public.markets and public.market_candles. Candle intervals only display when rows exist for that market and interval. Portfolio, watchlists, orders, trades, transactions, and notifications are loaded for the signed-in user. The admin panel reads aggregate data and audit rows only when the database profile grants the admin role.
