@@ -1,6 +1,8 @@
 import { Navigate } from 'react-router-dom'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Metric, Panel, SectionHeader, StatusPill } from '../components/Primitives'
+import { AdminSimulationControls } from '../components/AdminSimulationControls'
+import { AdminUserManager } from '../components/AdminUserManager'
 import { useTrading } from '../services/trading-context'
 import { compact, dateTime, money } from '../utils/format'
 
@@ -59,6 +61,8 @@ export function AdminPage() {
           </table>}
         </Panel>
       </section>
+      <AdminSimulationControls />
+      <AdminUserManager />
     </div>
   )
 }

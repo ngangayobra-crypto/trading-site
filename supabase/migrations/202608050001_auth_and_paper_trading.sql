@@ -106,7 +106,7 @@ declare
   order_value numeric(18, 4);
   fee numeric(18, 4);
   total_cost numeric(18, 4);
-  realized_pnl numeric(18, 4) := 0;
+  trade_realized_pnl numeric(18, 4) := 0;
   remaining_quantity numeric(24, 8);
   generated_order_id uuid := gen_random_uuid();
   now_at timestamptz := now();
@@ -115,7 +115,7 @@ begin
     raise exception 'Authentication required';
   end if;
 
-  if not exists (select 1 from public.profiles where id = actor_id and status = 'active') then
+  if not exists (select 1 from public.profiles as profile where profile.id = actor_id and profile.status = 'active') then
     raise exception 'Active account required';
   end if;
 
@@ -178,10 +178,10 @@ begin
     raise exception 'Paper account not found';
   end if;
 
-  select quantity, average_price, realized_pnl
+  select position.quantity, position.average_price, position.realized_pnl
   into position_quantity, position_average_price, position_realized_pnl
-  from public.positions
-  where user_id = actor_id and market_id = p_market_id
+  from public.positions as position
+  where position.user_id = actor_id and position.market_id = p_market_id
   for update;
   has_position := found;
 
@@ -227,7 +227,7 @@ begin
       return;
     end if;
 
-    realized_pnl := round((execution_price - position_average_price) * p_quantity - fee, 4);
+    trade_realized_pnl := round((execution_price - position_average_price) * p_quantity - fee, 4);
     remaining_quantity := round(position_quantity - p_quantity, 8);
 
     if remaining_quantity = 0 then
@@ -235,7 +235,7 @@ begin
     else
       update public.positions
       set quantity = remaining_quantity,
-          realized_pnl = position_realized_pnl + realized_pnl,
+          realized_pnl = position_realized_pnl + trade_realized_pnl,
           updated_at = now_at
       where user_id = actor_id and market_id = p_market_id;
     end if;
@@ -249,13 +249,13 @@ begin
   values (generated_order_id, actor_id, p_market_id, p_side, p_order_type, p_quantity, p_limit_price, 'filled', now_at, now_at, execution_price);
 
   insert into public.trades (id, order_id, user_id, market_id, side, quantity, execution_price, total_value, realized_pnl, created_at)
-  values (gen_random_uuid(), generated_order_id, actor_id, p_market_id, p_side, p_quantity, execution_price, order_value, realized_pnl, now_at);
+  values (gen_random_uuid(), generated_order_id, actor_id, p_market_id, p_side, p_quantity, execution_price, order_value, trade_realized_pnl, now_at);
 
   insert into public.transactions (user_id, trade_id, type, amount, balance_after, created_at)
   select actor_id, id, case when p_side = 'buy' then 'PAPER_BUY' else 'PAPER_SELL' end,
     case when p_side = 'buy' then -(order_value + fee) else order_value - fee end,
     round(account_cash, 4), now_at
-  from public.trades where order_id = generated_order_id;
+  from public.trades as trade where trade.order_id = generated_order_id;
 
   insert into public.notifications (user_id, title, body, created_at)
   values (actor_id, 'Order filled', market_row.symbol || ' ' || upper(p_side::text) || ' order filled with virtual funds.', now_at);
